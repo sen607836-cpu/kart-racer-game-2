@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sundae Sprint GP — kart racer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #14102e;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 20px;
+    background: linear-gradient(180deg, rgba(16,10,40,.55), rgba(16,10,40,.78));
+    text-align: center; z-index: 5; overflow-y: auto; }
+  .hidden { display: none !important; }
+  h1.logo { font-size: clamp(40px, 7vw, 76px); font-weight: 900; letter-spacing: .5px;
+    line-height: 1.02; text-shadow: 0 4px 0 #b5179e, 0 9px 26px rgba(0,0,0,.55); }
+  h1.logo .scoop { background: linear-gradient(90deg,#ffd166,#ff5d8f,#4cc9f0);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+  .tagline { font-size: clamp(15px, 2.2vw, 19px); color: #e0e7ff; max-width: 640px; }
+  .label { font-size: 13px; font-weight: 800; letter-spacing: 2.5px;
+    text-transform: uppercase; color: #a5b4fc; margin-top: 6px; }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: 880px; }
+  .card { appearance: none; border: 2px solid rgba(255,255,255,.28); cursor: pointer;
+    background: rgba(255,255,255,.09); color: #fff; border-radius: 16px;
+    padding: 13px 18px; width: 252px; text-align: left; display: flex;
+    flex-direction: column; gap: 3px; transition: transform .08s, border-color .08s, background .08s; }
+  .card.small { width: 252px; }
+  .card:hover { transform: translateY(-2px); background: rgba(255,255,255,.16); }
+  .card.sel { border-color: #ffd166; background: rgba(255,209,102,.18);
+    box-shadow: 0 0 0 2px rgba(255,209,102,.35), 0 10px 28px rgba(0,0,0,.35); }
+  .card-name { font-size: 19px; font-weight: 900; }
+  .card-tag { font-size: 13.5px; color: #dbeafe; line-height: 1.35; }
+  .card-best { font-size: 12.5px; font-weight: 700; color: #ffd166; }
+  .big-btn { appearance: none; border: 0; cursor: pointer; margin-top: 8px;
+    font-size: 24px; font-weight: 900; letter-spacing: .4px; color: #3b0764;
+    background: linear-gradient(180deg, #ffe29a, #ffb703); border-radius: 999px;
+    padding: 15px 52px; box-shadow: 0 6px 0 #b45309, 0 16px 34px rgba(0,0,0,.45);
+    transition: transform .08s, box-shadow .08s; }
+  .big-btn:hover { transform: translateY(-2px); }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b45309; }
+  .ghost-btn { appearance: none; cursor: pointer; font-size: 16px; font-weight: 800;
+    color: #fff; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35);
+    border-radius: 999px; padding: 11px 30px; }
+  .ghost-btn:hover { background: rgba(255,255,255,.22); }
+  .controls { font-size: 14px; color: #c7d2fe; line-height: 1.65; }
+  .controls b { color: #fff; background: rgba(255,255,255,.16); border-radius: 6px;
+    padding: 1px 8px; font-size: 13px; }
+  #winLine { font-weight: 800; color: #ffd166; min-height: 20px; }
+  .panel { background: rgba(13,10,36,.88); border: 2px solid rgba(255,255,255,.22);
+    border-radius: 22px; padding: 28px 34px; max-width: 560px; width: min(92vw, 560px);
+    box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+  .panel h2 { font-size: clamp(26px, 4.4vw, 38px); font-weight: 900; margin-bottom: 6px; }
+  .panel .sub { color: #c7d2fe; font-size: 15px; margin-bottom: 16px; }
+  #standings { display: flex; flex-direction: column; gap: 5px; margin-bottom: 20px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+    border-radius: 12px; background: rgba(255,255,255,.07); font-size: 17px; }
+  .row.me { background: rgba(255,209,102,.22); outline: 2px solid #ffd166; font-weight: 800; }
+  .row .pos { width: 26px; font-weight: 900; text-align: center; }
+  .row .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
+  .row .rname { flex: 1; text-align: left; }
+  .row .rtime { font-variant-numeric: tabular-nums; color: #e0e7ff; }
+  .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  #touchUI { position: fixed; inset: auto 0 0 0; z-index: 4; display: flex;
+    justify-content: space-between; padding: 0 14px 108px; pointer-events: none; }
+  .touch-cluster { display: flex; gap: 12px; pointer-events: auto; }
+  .touch-btn { width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5);
+    background: rgba(10,10,30,.42); color: #fff; font-size: 27px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; user-select: none;
+    -webkit-user-select: none; touch-action: none; }
+  .touch-btn.down { background: rgba(255,209,102,.55); }
+  @media (hover: hover) and (pointer: fine) { #touchUI { opacity: .35; } }
+  #selftest-output { position: fixed; inset: 0; z-index: 20; overflow: auto;
+    background: #0b1020; color: #a7f3d0; font: 14px/1.55 ui-monospace, monospace;
+    padding: 22px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="touchUI" class="hidden">
+  <div class="touch-cluster">
+    <div class="touch-btn" id="tLeft">◀</div>
+    <div class="touch-btn" id="tRight">▶</div>
+  </div>
+  <div class="touch-cluster">
+    <div class="touch-btn" id="tItem">🎁</div>
+    <div class="touch-btn" id="tBrake">▼</div>
+    <div class="touch-btn" id="tGas">▲</div>
+  </div>
+</div>
+
+<section id="title" class="overlay">
+  <h1 class="logo">🍦 <span class="scoop">Sundae Sprint</span> GP</h1>
+  <p class="tagline">Eight karts, three laps, one very sticky cup. Start dead last,
+     grab item boxes, dodge the peels, and shell your way to the podium.</p>
+  <div class="label">Track</div>
+  <div class="cards" id="trackCards"></div>
+  <div class="label">Difficulty</div>
+  <div class="cards" id="diffCards"></div>
+  <button class="big-btn" id="startBtn">🏁 Start race</button>
+  <div id="winLine"></div>
+  <p class="controls">
+    <b>↑</b> gas · <b>↓</b> brake · <b>←</b><b>→</b> steer · <b>Space</b> item ·
+    <b>P</b> pause · <b>R</b> restart · <b>M</b> mute<br>
+    ⚡ Turbo Soda &nbsp; 🍌 Banana Peel &nbsp; 🐚 Homing Shell &nbsp; ★ Super Star
+  </p>
+  <button class="ghost-btn" id="muteBtn">🔊 Sound on (M)</button>
+</section>
+
+<section id="results" class="overlay hidden">
+  <div class="panel">
+    <h2 id="resultTitle">🏁 Finished</h2>
+    <p class="sub" id="resultSub"></p>
+    <div id="standings"></div>
+    <div class="btn-row">
+      <button class="big-btn" id="againBtn">↻ Race again</button>
+      <button class="ghost-btn" id="menuBtn">Menu</button>
+    </div>
+  </div>
+</section>
+
+<section id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>⏸ Paused</h2>
+    <p class="sub">The sundae is melting…</p>
+    <div class="btn-row">
+      <button class="big-btn" id="resumeBtn">▶ Resume</button>
+      <button class="ghost-btn" id="restartBtn">↻ Restart</button>
+      <button class="ghost-btn" id="quitBtn">Menu</button>
+    </div>
+  </div>
+</section>
+
+<pre id="selftest-output" class="hidden"></pre>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
